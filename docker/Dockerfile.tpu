@@ -12,9 +12,11 @@ FROM lmsysorg/sglang:${SGLANG_TPU_IMAGE_TAG}
 # ======================================== Arguments =============================================
 
 ARG SGLANG_TPU_REPO=sgl-project/sglang-torchtpu
-# sglang-torchtpu main (2026-11-06); swap the commit for a release image tag once one ships.
+# sglang-torchtpu main (2026-11-06, 108d775) plus sgl-project/sglang-torchtpu#2270 (routed-expert capture under
+# --tpu-compile-tracer direct), from branch backport/miles-pin-108d775-topk-capture; re-pin to a main commit
+# that contains #2270 once it merges, or a release image tag once one ships.
 # .github/workflows/tpu-contract.yml tests this commit.
-ARG SGLANG_TPU_COMMIT=108d775ea43d29f713fb486a496a46fe4e1682e6
+ARG SGLANG_TPU_COMMIT=990fc93565d789e29d42017d49137df25b8a41aa
 ARG TORCH_VERSION=2.14.1
 ARG TORCHVISION_VERSION=0.29.1
 # the triton torch 2.14 pairs with; torchtitan imports triton unconditionally
