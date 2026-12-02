@@ -17,6 +17,17 @@ n engines with n x k = trainer ranks): trainer rank i then feeds TP rank i % k o
 rank's own experts, so the trainer's expert shard group must be exactly one engine: HSDP with
 `--dp-replicate-size n` and dp_shard = k, behind n engines of TP = EP = k.
 
+## Several hosts
+
+A slice that spans hosts holds the trainer's ranks on its first hosts and the engines on the rest, 8 devices
+per host (`TORCH_TPU_DEVICES_PER_HOST`) in `TORCH_TPU_SLICEBUILDER_ADDRESSES` order. The trainer's ranks must
+follow that host order, which is not the nodes' IP order Ray would give them: export
+`MILES_RAY_NODE_RANK=<this host's position in the slice>` on every Ray node before `ray start`, and Miles
+orders the trainer's placement-group bundles by it. Set it on every node or on none, as one integer per node;
+Miles refuses a mix, a duplicate, or a non-integer. A rank that still lands on the wrong host (checked against
+`MILES_RAY_NODE_RANK`) or the wrong device fails at the slice join with a message instead of hanging in the slice
+builder; without `MILES_RAY_NODE_RANK` only the device can be checked.
+
 ## Image
 
 The engine and the trainer share one Python environment, built by `docker/Dockerfile.tpu` on
