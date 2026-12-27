@@ -45,6 +45,8 @@ class TorchtitanArgs(FSDPArgs):
     # with --optimizer-cpu-offload: fp32 params and grads stay on the device and only the AdamW update runs on the host,
     # one grad copy down and one param copy up per step (host_adamw.py); without it they live on the host too
     titan_params_on_device: bool = False
+    # static-shape EP dispatch: routed experts run over this many equal token slices (moe_token_chunks.py)
+    titan_moe_token_chunks: int = 1
 
 
 def build_torchtitan_parser(extra_args_provider=None):
@@ -93,6 +95,19 @@ def validate_torchtitan_args(args) -> None:
             raise ValueError(
                 "--titan-moe-capacity-factor sizes the static-shape EP dispatcher; it needs "
                 "--expert-model-parallel-size > 1 on a static-shape platform (TPU)"
+            )
+    if args.titan_moe_token_chunks < 1:
+        raise ValueError(f"--titan-moe-token-chunks {args.titan_moe_token_chunks}: expected a count >= 1")
+    if args.titan_moe_token_chunks > 1:
+        if args.expert_model_parallel_size == 1 or current_platform.dynamic_shapes:
+            raise ValueError(
+                "--titan-moe-token-chunks slices the static-shape EP dispatcher; it needs "
+                "--expert-model-parallel-size > 1 on a static-shape platform (TPU)"
+            )
+        if args.seq_length % args.titan_moe_token_chunks:
+            raise ValueError(
+                f"--titan-moe-token-chunks {args.titan_moe_token_chunks} does not divide --seq-length "
+                f"{args.seq_length}, the shape every microbatch pads to"
             )
     if args.titan_fp8_recipe is not None and args.titan_fp8_recipe not in TITAN_FP8_RECIPES:
         raise ValueError(f"--titan-fp8-recipe {args.titan_fp8_recipe!r}: expected one of {TITAN_FP8_RECIPES}")

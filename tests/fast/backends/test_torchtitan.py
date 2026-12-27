@@ -75,6 +75,7 @@ def _args(**overrides) -> Namespace:
         titan_fp8_recipe=None,
         titan_fp8_filter_fqns=[],
         titan_params_on_device=False,
+        titan_moe_token_chunks=1,
         # read by the padded-rows loss layout's startup check on a static-shape platform
         train_backend="torchtitan",
         loss_type="policy_loss",
@@ -212,6 +213,17 @@ def test_true_on_policy_refuses_lora_fp8_routing_replay_and_losses_off_the_padde
     # the engine-side MoE value runs every expert on each rank
     with pytest.raises(ValueError, match="expert-model-parallel-size 4"):
         validate_torchtitan_args(_tpu_args(**mode, expert_model_parallel_size=4))
+
+
+def test_moe_token_chunks_need_static_shape_ep_and_an_even_split(monkeypatch, on_tpu):
+    monkeypatch.setattr(torch, "__version__", "2.14.0")
+    with pytest.raises(ValueError, match="expected a count >= 1"):
+        validate_torchtitan_args(_tpu_args(titan_moe_token_chunks=0))
+    with pytest.raises(ValueError, match="expert-model-parallel-size > 1"):
+        validate_torchtitan_args(_tpu_args(titan_moe_token_chunks=4))
+    with pytest.raises(ValueError, match="does not divide --seq-length"):
+        validate_torchtitan_args(_tpu_args(titan_moe_token_chunks=3, expert_model_parallel_size=4))
+    validate_torchtitan_args(_tpu_args(titan_moe_token_chunks=4, expert_model_parallel_size=4))
 
 
 def test_tpu_expert_parallelism_spans_every_trainer_rank(monkeypatch, on_tpu):
@@ -756,6 +768,7 @@ def _config_args(*, update_weight_transfer_mode: str = "broadcast", **overrides:
         titan_fp8_recipe=None,
         titan_fp8_filter_fqns=[],
         titan_params_on_device=False,
+        titan_moe_token_chunks=1,
         save=None,
         load=None,
         async_save=False,

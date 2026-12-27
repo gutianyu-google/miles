@@ -14,7 +14,7 @@ from torchtitan.models.base import BaseModel
 from torchtitan.training_engine import TrainingEngine
 
 from miles import platforms
-from miles.backends.torchtitan_utils import routing_replay
+from miles.backends.torchtitan_utils import moe_token_chunks, routing_replay
 from miles.backends.torchtitan_utils.allgather_token_dispatcher import AllGatherTokenDispatcher, valid_token_mask
 from miles.backends.torchtitan_utils.host_adamw import install_host_adamw
 from miles.backends.training_utils.torch_native.step_runner import StepMetrics
@@ -76,6 +76,8 @@ class TitanTrainer(Configurable):
         # --titan-params-on-device: fp32 params and grads stay on the device; the AdamW update runs on the host
         # (host_adamw.py)
         params_on_device: bool = False
+        # --titan-moe-token-chunks
+        moe_token_chunks: int = 1
 
         def __post_init__(self) -> None:
             TrainingEngine.Config.__post_init__(self)
@@ -114,6 +116,9 @@ class TitanTrainer(Configurable):
                 # install replaces each block's forward, and with it the engine's remat wrapper
                 if config.activation_remat is not None:
                     config.activation_remat.apply(model)
+        if config.moe_token_chunks > 1:
+            # before the blocks compile: each block traces its routed experts' wrapped forward
+            moe_token_chunks.install(self.model_parts, config.moe_token_chunks)
         if config.compile_backend is not None:
             _compile_blocks(self.model_parts, backend=config.compile_backend)
         self.optimizers = self.engine.optim.optimizers

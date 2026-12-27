@@ -704,6 +704,7 @@ def build_trainer_config(
         compile_backend=compile_backend,
         true_on_policy=args.true_on_policy_mode,
         params_on_device=params_on_device,
+        moe_token_chunks=args.backend.titan_moe_token_chunks,
         output_dir=os.path.join(
             args.backend.save or tempfile.mkdtemp(prefix="miles-torchtitan-"), "torchtitan", dump_subdir
         ),

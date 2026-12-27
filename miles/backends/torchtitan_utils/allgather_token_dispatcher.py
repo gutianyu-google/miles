@@ -23,6 +23,16 @@ def valid_token_mask(mask_T: torch.Tensor | None):
         _valid_tokens_T = previous
 
 
+def current_valid_tokens() -> torch.Tensor | None:
+    return _valid_tokens_T
+
+
+def set_valid_tokens(mask_T: torch.Tensor | None) -> None:
+    """`valid_token_mask` for a caller inside a compiled block, where a context manager does not trace."""
+    global _valid_tokens_T
+    _valid_tokens_T = mask_T
+
+
 @dataclass(frozen=True, kw_only=True)
 class AllGatherDispatchMetadata(LocalDispatchMetadata):
     is_local_C: torch.Tensor  # noqa: N815
